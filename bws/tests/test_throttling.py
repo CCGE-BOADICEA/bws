@@ -183,3 +183,34 @@ class SustainedRateThrottleTests(TestCase):
         # Check that throttle can process request
         result = throttle.allow_request(request, None)
         self.assertTrue(result)
+
+
+class ThrottleLoggingTests(TestCase):
+    ''' Tests that throttle logging records the user id and not the username (privacy policy) '''
+
+    def setUp(self):
+        cache.clear()
+        self.factory = APIRequestFactory()
+        self.user = User.objects.create_user('log_user', email='log@test.com',
+                                             password='testing1')
+
+    @pytest.mark.req_UTILITIES_003
+    def test_throttle_log_uses_user_id_not_username(self):
+        ''' Ensure a throttled authenticated request logs the user id and not the username '''
+        with self.assertLogs('bws.throttles', level='WARNING') as logs:
+            for i in range(6):
+                request = self.factory.post('/')
+                force_authenticate(request, user=self.user)
+                MockView_BurstThrottling.as_view()(request)
+        output = "\n".join(logs.output)
+        self.assertIn("USER ID: " + str(self.user.pk), output)
+        self.assertNotIn(self.user.username, output)
+
+    @pytest.mark.req_UTILITIES_003
+    def test_throttle_log_anonymous_user(self):
+        ''' Ensure a throttled unauthenticated request is logged as anonymous '''
+        with self.assertLogs('bws.throttles', level='WARNING') as logs:
+            for i in range(MockEndUserIDRateThrottle.max_rate+1):
+                request = self.factory.post('/', data={"user_id": "testuserA"})
+                MockView_Throttling.as_view()(request)
+        self.assertIn("USER ID: anonymous", "\n".join(logs.output))

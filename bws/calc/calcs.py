@@ -64,12 +64,15 @@ class Predictions():
             if c not in settings.ALLOWED_CALCS:     # check calculations are in the allowed list
                 raise ValidationError("Unknown calculation requested: "+c)
 
-        if cwd is None:
-            self.cwd = tempfile.mkdtemp(prefix=str(request.user)+"_", dir="/tmp")
         if isinstance(risk_factor_code, int):
             self.risk_factor_code = str(risk_factor_code)
         if run_risks:
-            self._run_risks()
+            if cwd is None:
+                # no working directory provided so use a temporary one (removed when done)
+                with tempfile.TemporaryDirectory(prefix=f"{request.user.id or 'anon'}_", dir="/tmp") as self.cwd:
+                    self._run_risks()
+            else:
+                self._run_risks()
 
     def is_calculate(self, calc):
         '''
