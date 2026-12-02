@@ -22,8 +22,15 @@ class LogThrottleMixin():
         return success
 
     def throttle_fail(self, user):
-        """ Called when a request to the API has failed due to throttling. """
-        logger.warning("Request throttled (" + self.__class__.__name__ + "); USER: "+str(user))
+        """
+        Called when a request to the API has failed due to throttling.
+        Only the user id is logged (not the username) in line with the privacy policy.
+
+        :param user: the Django user (or AnonymousUser) making the request
+        :return: False, to indicate the request is not allowed
+        """
+        user_id = user.pk if user.is_authenticated else "anonymous"
+        logger.warning("Request throttled (%s); USER ID: %s", self.__class__.__name__, user_id)
         return False
 
 

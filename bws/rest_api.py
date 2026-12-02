@@ -81,8 +81,8 @@ class ModelWebServiceMixin(APIView):
             errors = []
             warnings = PedigreeFile.get_incomplete_age_yob(pf.pedigrees)
             mname = model_settings['NAME']
-            # note limit username string length used here to avoid paths too long for model code
-            cwd = tempfile.mkdtemp(prefix=str(request.user)[:20]+"_", dir=settings.CWD_DIR)
+            # use the user id (not the username) in the path in line with the privacy policy
+            cwd = tempfile.mkdtemp(prefix=f"{request.user.id or 'anon'}_", dir=settings.CWD_DIR)
             try:
                 for pedi in pf.pedigrees:
                     if isinstance(pedi.get_target(), Male) and mname != "PC" and not pedi.is_carrier_probs_viable():
