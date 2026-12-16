@@ -13,6 +13,7 @@ import tempfile
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
+from django.http import UnreadablePostError
 from django.http.response import JsonResponse
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
@@ -33,6 +34,7 @@ from bws.risk_factors.oc import OCRiskFactors
 from bws.risk_factors.pc import PCRiskFactors
 from bws.serializers import BwsInputSerializer, OutputSerializer, OwsInputSerializer, CombinedInputSerializer, \
     CombinedOutputSerializer, PwsInputSerializer
+from bws.slots import BulkSlots, is_bulk
 from bws.throttles import BurstRateThrottle, EndUserIDRateThrottle, SustainedRateThrottle
 from bws.person import Female, Male
 
@@ -60,7 +62,13 @@ class ModelWebServiceMixin(APIView):
     throttle_classes = [BurstRateThrottle, SustainedRateThrottle, EndUserIDRateThrottle]
 
     def post_to_model(self, request, model_settings):
-        serializer = self.serializer_class(data=request.data)
+        try:
+            data = request.data
+        except UnreadablePostError:
+            # the client disconnected before its request body was read (e.g. it gave up waiting)
+            logger.info("Request body unreadable (client disconnected); USER ID: %s", request.user.pk)
+            return Response({'detail': 'The request body could not be read.'}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = self.serializer_class(data=data)
         if serializer.is_valid(raise_exception=True):
             validated_data = serializer.validated_data
             pf = PedigreeFile(validated_data.get('pedigree_data'))
@@ -81,6 +89,16 @@ class ModelWebServiceMixin(APIView):
             errors = []
             warnings = PedigreeFile.get_incomplete_age_yob(pf.pedigrees)
             mname = model_settings['NAME']
+            npedigrees = len(pf.pedigrees)
+            logger.info(f"{mname} REQUEST: user={request.user.id}; pedigrees={npedigrees}")
+            max_pedigrees = settings.MAX_PEDIGREES_PER_REQUEST
+            if npedigrees > max_pedigrees:
+                raise ValidationError({'pedigree_data': _(
+                    "The file contains %(npedigrees)d pedigrees; the maximum per request is %(max)d. "
+                    "Please split it into smaller files.") % {'npedigrees': npedigrees, 'max': max_pedigrees}})
+
+            # a bulk request must hold an account slot and a global bulk slot (Throttled/429 if none free)
+            slots = BulkSlots(request.user.id) if is_bulk(npedigrees) else None
             # use the user id (not the username) in the path in line with the privacy policy
             cwd = tempfile.mkdtemp(prefix=f"{request.user.id or 'anon'}_", dir=settings.CWD_DIR)
             try:
@@ -176,6 +194,8 @@ class ModelWebServiceMixin(APIView):
                                     status=status.HTTP_400_BAD_REQUEST, safe=False)
             finally:
                 shutil.rmtree(cwd)
+                if slots is not None:
+                    slots.release()
                 # print(model_settings['NAME']+" :: "+cwd)
             output_serialiser = OutputSerializer(output)
             return Response(output_serialiser.data, template_name='result_tab_gp.html')
