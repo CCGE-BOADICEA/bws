@@ -6,6 +6,7 @@ SPDX-FileCopyrightText: 2023 University of Cambridge
 SPDX-License-Identifier: GPL-3.0-or-later
 """
 import logging
+from django.http import UnreadablePostError
 from rest_framework.throttling import UserRateThrottle, SimpleRateThrottle
 
 logger = logging.getLogger(__name__)
@@ -64,4 +65,9 @@ class EndUserIDRateThrottle(LogThrottleMixin, SimpleRateThrottle):
                 'ident': ident
             }
         except TypeError:
+            return None
+        except UnreadablePostError:
+            # the client disconnected before its request body was read; the view then
+            # sees empty data and returns a 400 rather than a 500 being logged
+            logger.info("Request body unreadable (client disconnected); USER ID: %s", request.user.pk)
             return None
