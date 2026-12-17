@@ -61,6 +61,13 @@ FORTRAN_ENV['OPENBLAS_NUM_THREADS'] = '1'
 REGEX_ASHKN = re.compile("^(Ashkenazi)$")
 
 MAX_PEDIGREE_SIZE = 275
+
+# Limits on bulk (multi-pedigree) requests, see bws/slots.py. A bulk request runs all its
+# pedigrees in one worker, so these keep some calculation workers free for other users.
+BULK_MIN_PEDIGREES = 10               # requests with more pedigrees than this are 'bulk'
+MAX_BULK_REQUESTS_PER_ACCOUNT = 1     # bulk requests running at once per account
+MAX_BULK_REQUESTS = 4                 # bulk requests running at once in total (< calculation workers)
+MAX_PEDIGREES_PER_REQUEST = 1000      # keeps a request well inside the 1 hour gunicorn/nginx timeouts
 MIN_BASELINE_PEDIGREE_SIZE = 1
 MENDEL_NULL_YEAR_OF_BIRTH = -1
 
