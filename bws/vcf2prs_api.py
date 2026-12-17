@@ -38,6 +38,9 @@ from bws.throttles import BurstRateThrottle, EndUserIDRateThrottle, SustainedRat
 #from django.conf import settings
 logger = logging.getLogger(__name__)
 
+INVALID_VCF_MESSAGE = ("The genotype file could not be read. Please check that it is an "
+                       "uncompressed VCF file (v4.0 or v4.1).")
+
 
 class Vcf2PrsInputSerializer(serializers.Serializer):
     ''' Vcf2Prs input. '''
@@ -137,6 +140,11 @@ class Vcf2PrsView(APIView):
                     'samples': self.get_samples(vcfStr)
                 }
                 raise NotAcceptable(data)
+            except ValueError as ex:
+                # malformed VCF content (e.g. non-numeric POS) or a file that is not
+                # UTF-8 text (UnicodeDecodeError); report it rather than returning a 500
+                logger.warning("Invalid VCF file: %s", ex)
+                raise NotAcceptable({'error': INVALID_VCF_MESSAGE})
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @staticmethod
