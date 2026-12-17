@@ -59,6 +59,27 @@ class CanRiskHeader():
             return Prs(alpha, zscore)
         return None
 
+    @classmethod
+    def get_mammographic_density(cls, method, val):
+        '''
+        Get a validated mammographic density object.
+        @param method: measurement method, one of 'birads', 'stratus' or 'volpara'
+        @param val: header value, a BI-RADS category or a percentage density
+        @return: Birads, Stratus or Volpara object
+        @raises ValueError: if the value is not valid for the method
+
+        Example:
+        >>> CanRiskHeader.get_mammographic_density('volpara', '42.42').get_display_str()
+        'Volpara 42.42'
+        '''
+        if method == 'birads':
+            Birads.get_category(val)     # raises an error for an unknown category
+            return Birads(val)
+        percent_density = float(val)
+        if not 0 <= percent_density <= 100:
+            raise ValueError("percentage mammographic density out of range (0-100): "+val)
+        return Stratus(val) if method == 'stratus' else Volpara(val)
+
     def get_risk_factor_codes(self):
         ''' Get breast and ovarian cancer risk factor code, height, BIRADS and PRS from header lines. '''
         bc_rfs = BCRiskFactors()
@@ -85,12 +106,11 @@ class CanRiskHeader():
                         if rfval == 'NA':
                             continue
                         hgt = float(rfval)
-                    elif rfnam == 'birads':
-                        md = Birads(rfval)
-                    elif rfnam == 'stratus':
-                        md = Stratus(rfval)
-                    elif rfnam == 'volpara':
-                        md = Volpara(rfval)
+                    elif rfnam in ('birads', 'stratus', 'volpara'):
+                        # an empty or NA value means no measurement, so it must not replace one given
+                        # on another density line (e.g. ##BIRADS=2 followed by ##Volpara=NA)
+                        if rfval.upper() not in ('', 'NA'):
+                            md = self.get_mammographic_density(rfnam, rfval)
                     elif rfnam == 'ethnicity':
                         e = rfval.split(';')
                         ons_ethnicity = ONSEthnicity(e[0], e[1] if len(e) > 1 and e[1] != "" else None)
