@@ -97,11 +97,14 @@ class ModelWebServiceMixin(APIView):
                     "The file contains %(npedigrees)d pedigrees; the maximum per request is %(max)d. "
                     "Please split it into smaller files.") % {'npedigrees': npedigrees, 'max': max_pedigrees}})
 
-            # a bulk request must hold an account slot and a global bulk slot (Throttled/429 if none free)
-            slots = BulkSlots(request.user.id) if is_bulk(npedigrees) else None
+            slots = None
             # use the user id (not the username) in the path in line with the privacy policy
             cwd = tempfile.mkdtemp(prefix=f"{request.user.id or 'anon'}_", dir=settings.CWD_DIR)
             try:
+                # a bulk request must hold an account slot and a global bulk slot (Throttled/429 if
+                # none free); taken inside the try so the finally always releases them
+                if is_bulk(npedigrees):
+                    slots = BulkSlots(request.user.id)
                 for pedi in pf.pedigrees:
                     if isinstance(pedi.get_target(), Male) and mname != "PC" and not pedi.is_carrier_probs_viable():
                         warnings.append("No pathogenic variant probabilities calculated.") # BC or OC model for male
