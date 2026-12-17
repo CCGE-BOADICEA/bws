@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2023 University of Cambridge
 SPDX-License-Identifier: GPL-3.0-or-later
 """
 import pytest
-from bws.exceptions import RiskFactorError
+from bws.exceptions import RiskFactorError, PedigreeFileError
 from bws.risk_factors import bc, oc
 from bws.risk_factors.bc import BCRiskFactors, MenarcheAge, AgeOfFirstLiveBirth
 from bws.risk_factors.oc import OCRiskFactors
@@ -297,6 +297,31 @@ class MammographicDensityTests(TestCase):
         self.assertEqual(mdensity.get_display_str(), "Volpara 67", "Mammographic density string")
         # Menopause status should be 0 if unspecified, 1 if premenopause and 2 if postmenopause
         self.assertEqual(mdensity.get_pedigree_str(), "22.67000", "Fortran representation Volpara 67, postmenopause")
+
+    def test_Volpara_empty_or_na_file(self):
+        ''' An empty or NA Volpara value means no mammographic density measurement. '''
+        with open(os.path.join(WSRiskFactors.TEST_DATA_DIR, "d11.canrisk4"), 'r') as f2:
+            d = f2.read()
+        for val in ['', 'NA']:
+            pf = PedigreeFile(d.replace('##volpara=67', '##volpara='+val)).pedigrees[0]
+            self.assertIsNone(pf.mdensity, "No mammographic density for Volpara="+val)
+
+    def test_density_na_does_not_replace_measurement(self):
+        ''' A later NA density line must not replace a BI-RADS measurement given earlier. '''
+        with open(os.path.join(WSRiskFactors.TEST_DATA_DIR, "d11.canrisk4"), 'r') as f2:
+            d = f2.read()
+        d = d.replace('##volpara=67', '##BIRADS=2\n##Stratus=NA\n##Volpara=NA')
+        mdensity = PedigreeFile(d).pedigrees[0].mdensity
+        self.assertTrue(isinstance(mdensity, Birads), "BI-RADS mammographic density")
+        self.assertEqual(mdensity.get_pedigree_str(), "00000002")
+
+    def test_invalid_percent_density_file(self):
+        ''' A non-numeric or out of range Volpara/Stratus value is a file error (not a server error). '''
+        with open(os.path.join(WSRiskFactors.TEST_DATA_DIR, "d11.canrisk4"), 'r') as f2:
+            d = f2.read()
+        for line in ['##volpara=abc', '##volpara=101', '##stratus=-1', '##volpara=nan']:
+            with self.assertRaises(PedigreeFileError, msg=line):
+                PedigreeFile(d.replace('##volpara=67', line))
 
 class RiskFactorsCategoryTests(TestCase):
 
