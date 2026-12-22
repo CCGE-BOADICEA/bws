@@ -77,7 +77,8 @@ parser.add_argument('--mut_freq', default='UK', choices=['UK', 'UK, non-European
                     help='Mutation Frequencies (default: %(default)s)')
 parser.add_argument('--cancer_rates', default='UK',
                     choices=['UK', 'Australia', 'Canada', 'USA', 'Denmark', 'Estonia', 'Finland', 'France',
-                             'Iceland', 'Netherlands', 'New-Zealand', 'Norway', 'Slovenia', 'Spain', 'Sweden'],
+                             'Germany', 'Iceland', 'Ireland', 'Italy', 'Netherlands', 'New-Zealand', 'Norway',
+                             'Slovenia', 'Spain', 'Sweden'],
                     help='Cancer incidence rates (default: %(default)s)')
 parser.add_argument('--token', help='authentication token')
 parser.add_argument('--bc_rr_tolerance', default=1e-09, help='BC tolerance comparing web-service & batch risks')
