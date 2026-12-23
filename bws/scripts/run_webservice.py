@@ -9,8 +9,8 @@
 #  -h, --help            show this help message and exit
 #  --mut_freq {UK,Ashkenazi,Iceland}
 #                        Mutation Frequencies (default: UK)
-#  --cancer_rates {'UK','Australia','Canada','USA','Denmark','Estonia','Finland','France',
-#                  'Iceland','Netherlands','New-Zealand','Norway','Slovenia','Spain','Sweden'}
+#  --cancer_rates {'UK','Australia','Canada','USA','Denmark','Estonia','Finland','France','Germany',
+#                  'Iceland','Ireland','Italy','Netherlands','New-Zealand','Norway','Slovenia','Spain','Sweden'}
 #                        Cancer incidence rates (default: UK)
 #  --url URL             Web-services URL
 #  -u USER, --user USER  Username
@@ -324,7 +324,8 @@ if __name__ == "__main__":
 
     parser.add_argument('--cancer_rates', default='UK',
                         choices=['UK', 'Australia', 'Canada', 'USA', 'Denmark', 'Estonia', 'Finland', 'France',
-                                 'Iceland', 'Netherlands', 'New-Zealand', 'Norway', 'Slovenia', 'Spain', 'Sweden'],
+                                 'Germany', 'Iceland', 'Ireland', 'Italy', 'Netherlands', 'New-Zealand', 'Norway',
+                                 'Slovenia', 'Spain', 'Sweden'],
                         help='Cancer incidence rates (default: %(default)s)')
 
     parser.add_argument('--url', default='https://canrisk.org/', help='Web-services URL')
